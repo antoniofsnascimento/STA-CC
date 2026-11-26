@@ -1,5 +1,5 @@
 main
-*.dSYM/
+*.dSYM
 build/
 
 .idea/
