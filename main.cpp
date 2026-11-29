@@ -6,6 +6,7 @@
 
 int main()
 {
+    // DOD / SoA
     const std::vector<std::string> names  = {"Z", "G2", "A", "G3", "G1", "B", "C"};
     const std::vector<float> delays = {10.0f, 5.0f, 0.0f, 15.0f, 10.0f, 0.0f, 0.0f};
 
@@ -19,18 +20,21 @@ int main()
     std::queue<int> working_order;
     std::vector<int> topological_order;
 
+    // Kahn: in-degree O(V+E)
     for (const auto& u : adj){
-        for (const int v : u){ //se v já é o elemento (diferente se usasse o ciclo clássico de C) porque ainda preciso de entrar dentro do in_degree para incrementar?
+        for (const int v : u){
             in_degree[v]++;
         }
     }
 
-    for (const auto& u : in_degree){
-        if (in_degree[u] == 0){
-            working_order.push(u);
+    // Kahn: fila inicial O(V)
+    for (size_t i = 0; i < in_degree.size(); ++i){
+        if (in_degree[i] == 0){
+            working_order.push(static_cast<int>(i));
         }
     }
 
+    // Kahn: BFS O(V+E)
     while (!working_order.empty())
     {
         int u = working_order.front();
@@ -47,6 +51,13 @@ int main()
 
     }
 
+    if (topological_order.size() < adj.size())
+    {
+        std::cerr << "DAG Error";
+        return 1;
+    }
+
+    // Propagação DAG O(V+E)
     for (const auto& u : topological_order){
         arrival_times[u] += delays[u];
 
