@@ -5,7 +5,6 @@
 #include <cstdint>
 
 
-// DOD / SoA
 enum class GateType : uint8_t{
     Input,
     Output,
@@ -18,6 +17,8 @@ struct Circuit{
     std::vector<std::string> names;
     std::vector<float> delays;
     std::vector<GateType> gate_types;
+    std::vector<uint32_t> fanout_offsets; //flat CSR
+    std::vector<uint32_t> fanout_targets; // flat CSR
 };
 
 int main()
@@ -35,9 +36,8 @@ int main()
         GateType::Input
     };
 
-    const std::vector<std::vector<uint32_t>> adj = {
-        {}, {0}, {4}, {0}, {1, 3}, {4}, {3}
-    };
+    circuit.fanout_targets = {0, 4, 0, 1, 3, 4, 3};
+    circuit.fanout_offsets = {0, 0, 1, 2, 3, 5, 6, 7};
 
     const uint32_t num_nodes = static_cast<uint32_t>(circuit.names.size());
 
@@ -47,28 +47,25 @@ int main()
     topological_order.reserve(num_nodes);
     float max_time = 0.0f;
 
-    // Kahn O(V+E)
-    for (const auto& u : adj){
-        for (const uint32_t v : u){
-            in_degree[v]++;
-        }
+
+    for (const auto u : circuit.fanout_targets){
+        in_degree[u]++;
     }
 
-    // Kahn O(V)
     for (uint32_t i = 0; i < num_nodes; ++i){
         if (in_degree[i] == 0){
             topological_order.push_back(i);
         }
     }
 
-    // Kahn BFS O(V+E)
     uint32_t head = 0;
     while (head < topological_order.size())
     {
         const uint32_t u = topological_order[head++];
 
-        for (const uint32_t v : adj[u])
+        for (uint32_t edge = circuit.fanout_offsets[u]; edge < circuit.fanout_offsets[u+1]; edge++)
         {
+            const uint32_t v = circuit.fanout_targets[edge];
             in_degree[v]--;
             if (in_degree[v] == 0){
                 topological_order.push_back(v);
@@ -87,7 +84,9 @@ int main()
 
         max_time = std::max(max_time, arrival_times[u]);
 
-        for (const uint32_t v: adj[u]){
+        for (uint32_t edge = circuit.fanout_offsets[u]; edge < circuit.fanout_offsets[u+1]; edge++)
+        {
+            const uint32_t v = circuit.fanout_targets[edge];
             arrival_times[v] = std::max(arrival_times[v], arrival_times[u]);
         }
     }
