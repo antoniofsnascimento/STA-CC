@@ -1,3 +1,6 @@
+stacc
+.gitignore
+STACC_Algorithms.excalidraw
 main
 *.dSYM
 build/
