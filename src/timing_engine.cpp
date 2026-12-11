@@ -1,44 +1,8 @@
-#include <iostream>
-#include <vector>
-#include <string>
+#include "stacc/timing_engine.h"
 #include <algorithm>
-#include <cstdint>
 
-
-enum class GateType : uint8_t{
-    Input,
-    Output,
-    And,
-    Not,
-    Or
-};
-
-struct Circuit{
-    std::vector<std::string> names;
-    std::vector<float> delays;
-    std::vector<GateType> gate_types;
-    std::vector<uint32_t> fanout_offsets; //flat CSR
-    std::vector<uint32_t> fanout_targets; // flat CSR
-};
-
-int main()
+std::optional<TimingResult> analyse_timing(const Circuit& circuit)
 {
-    Circuit circuit;
-    circuit.names = {"Z", "G2", "A", "G3", "G1", "B", "C"};
-    circuit.delays = {10.0f, 5.0f, 0.0f, 15.0f, 10.0f, 0.0f, 0.0f};
-    circuit.gate_types = {
-        GateType::Output,
-        GateType::Not,
-        GateType::Input,
-        GateType::Or,
-        GateType::And,
-        GateType::Input,
-        GateType::Input
-    };
-
-    circuit.fanout_targets = {0, 4, 0, 1, 3, 4, 3};
-    circuit.fanout_offsets = {0, 0, 1, 2, 3, 5, 6, 7};
-
     const uint32_t num_nodes = static_cast<uint32_t>(circuit.names.size());
 
     std::vector<float> arrival_times (num_nodes, 0.0f);
@@ -46,7 +10,6 @@ int main()
     std::vector<uint32_t> topological_order;
     topological_order.reserve(num_nodes);
     float max_time = 0.0f;
-
 
     for (const auto u : circuit.fanout_targets){
         in_degree[u]++;
@@ -75,8 +38,7 @@ int main()
     }
 
     if (topological_order.size() < num_nodes){
-        std::cerr << "DAG Error";
-        return 1;
+        return std::nullopt;
     }
 
     for (const uint32_t u : topological_order){
@@ -91,5 +53,9 @@ int main()
         }
     }
 
-    std::cout << "Max Time: " << max_time << std::endl;
+    return TimingResult {
+        max_time,
+        std::move(arrival_times),
+        std::move(topological_order)
+    };
 }
